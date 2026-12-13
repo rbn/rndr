@@ -1,4 +1,4 @@
-# prism
+# rndr
 
 A 3D software renderer written from scratch in C, developed as a practical exploration of mathematics, geometry, and computer graphics.
 
@@ -33,21 +33,21 @@ Prefer small, working increments. Derive the mathematics and attempt the impleme
 
 This is a living roadmap. The order may evolve as new concepts and implementation challenges arise.
 
-| Status | Mathematical concept | Renderer feature |
-| --- | --- | --- |
-| [ ] | 2D vectors and linear transformations | Draw and transform polygons |
-| [ ] | 3D vectors | Represent a cube using vertices and edges |
-| [ ] | Orthographic projection | Display a stationary wireframe cube |
-| [ ] | Matrix multiplication | Compose multiple transformations |
-| [ ] | Trigonometry | Rotate objects around different axes |
-| [ ] | Perspective projection | Make distant objects appear smaller |
-| [ ] | Dot products | Determine surface orientation |
-| [ ] | Cross products | Calculate surface normals |
-| [ ] | Barycentric coordinates | Rasterize filled triangles |
-| [ ] | Interpolation | Implement depth buffering and shading |
-| [ ] | Coordinate systems and inverse transformations | Build a movable camera and convert between spaces |
-| [ ] | Linear interpolation | Animate objects |
-| [ ] | Perspective-correct interpolation | Map textures onto surfaces |
+| Status | Mathematical concept                           | Renderer feature                                  |
+| ------ | ---------------------------------------------- | ------------------------------------------------- |
+| [ ]    | 2D vectors and linear transformations          | Draw and transform polygons                       |
+| [ ]    | 3D vectors                                     | Represent a cube using vertices and edges         |
+| [ ]    | Orthographic projection                        | Display a stationary wireframe cube               |
+| [ ]    | Matrix multiplication                          | Compose multiple transformations                  |
+| [ ]    | Trigonometry                                   | Rotate objects around different axes              |
+| [ ]    | Perspective projection                         | Make distant objects appear smaller               |
+| [ ]    | Dot products                                   | Determine surface orientation                     |
+| [ ]    | Cross products                                 | Calculate surface normals                         |
+| [ ]    | Barycentric coordinates                        | Rasterize filled triangles                        |
+| [ ]    | Interpolation                                  | Implement depth buffering and shading             |
+| [ ]    | Coordinate systems and inverse transformations | Build a movable camera and convert between spaces |
+| [ ]    | Linear interpolation                           | Animate objects                                   |
+| [ ]    | Perspective-correct interpolation              | Map textures onto surfaces                        |
 
 ## Milestone 1 — Wireframe cube
 
@@ -69,8 +69,8 @@ Build a software renderer capable of displaying three-dimensional models with a 
 ## Learning resources
 
 - 3Blue1Brown — [Essence of Linear Algebra](https://www.3blue1brown.com/topics/linear-algebra)
-- Robert Sedgewick — *Algorithms in C, Parts 1–4*
-- Donald Knuth — *The Art of Computer Programming, Volume 1: Fundamental Algorithms*
+- Robert Sedgewick — _Algorithms in C, Parts 1–4_
+- Donald Knuth — _The Art of Computer Programming, Volume 1: Fundamental Algorithms_
 
 ## Build and run
 
