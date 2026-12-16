@@ -1,0 +1,15 @@
+Start with a clean main.c in rndr.
+
+Your first assignment:
+1. Create your own Vec3 type.
+2. Define eight vertices representing a cube centered at the origin.
+3. Make each side two units long.
+4. Create a data structure representing the twelve edges.
+5. Represent each edge without duplicating the underlying vertex data.
+You already know how to represent a square. Think about a cube as two squares occupying different positions along the Z-axis.
+A question to consider
+Each vertex belongs to three different edges. How could you represent those relationships without storing the same coordinates three times?
+
+This is your first encounter with what will eventually become indexed geometry, a fundamental concept in computer graphics.
+
+Don't implement projection, rotation or drawing yet. Let's get the data representation right first, review your approach, and then make the cube visible.

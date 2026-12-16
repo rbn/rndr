@@ -1,0 +1,297 @@
+#include <math.h>
+#include <raylib.h>
+#include <stddef.h>
+#include <stdio.h>
+// #include <stdio.h>
+
+#define COLWIDTH 50.0
+#define ROWHEIGHT 50.0
+#define GRIDHEIGHT 1000.0
+#define GRIDWIDTH 1000.0
+#define originX (GRIDWIDTH / 2)
+#define originY (GRIDHEIGHT / 2)
+
+typedef struct {
+  double x;
+  double y;
+} Vec2;
+
+typedef struct {
+  double x;
+  double y;
+  double z;
+} Vec3;
+
+typedef struct {
+  double a, b;
+  double c, d;
+} Mat2;
+
+typedef struct {
+  double a, b, c;
+  double d, e, f;
+  double g, h, i;
+} Mat3;
+
+typedef struct {
+  int a, b;
+} Edge;
+
+typedef enum {
+  FORWARD = 1,
+  REVERSE = -1,
+} WindingDir;
+
+// ---- VECTORS
+
+Vec2 vector_add(Vec2 a, Vec2 b) { return (Vec2){a.x + b.x, a.y + b.y}; }
+
+Vec2 vector_displace(Vec2 point, Vec2 displacement) {
+  return vector_add(point, displacement);
+}
+
+//  a b     a b
+//       x
+//  c d     c d
+Mat2 mat2_multiply(Mat2 m, Mat2 n) {
+  Mat2 r;
+  r.a = m.a * n.a + m.b * n.c;
+  r.b = m.a * n.b + m.b * n.d;
+  r.c = m.c * n.a + m.d * n.c;
+  r.d = m.c * n.b + m.d * n.d;
+  return r;
+}
+
+//    m           n
+// ------       ------
+//  a b c       a b c
+//
+//  d e f   x   d e f
+//
+//  g h i       g h i
+//
+Mat3 mat3_multiply(Mat3 m, Mat3 n) {
+  Mat3 r;
+  r.a = m.a * n.a + m.b * n.d + m.c * n.g;
+  r.b = m.a * n.b + m.b * n.e + m.c * n.h;
+  r.c = m.a * n.c + m.b * n.f + m.c * n.i;
+  r.d = m.d * n.a + m.e * n.d + m.f * n.g;
+  r.e = m.d * n.b + m.e * n.e + m.f * n.h;
+  r.f = m.d * n.c + m.e * n.f + m.f * n.i;
+  r.g = m.g * n.a + m.h * n.d + m.i * n.g;
+  r.h = m.g * n.b + m.h * n.e + m.i * n.h;
+  r.i = m.g * n.c + m.h * n.f + m.i * n.i;
+  return r;
+}
+Vec2 project_orthographic(Vec3 v) { return (Vec2){v.x, v.y}; }
+
+//  [ a  b ] [ x ]
+//  [ c  d ] [ y ]
+Vec2 transform(Mat2 m, Vec2 v) {
+  Vec2 t;
+  t.x = m.a * v.x + m.b * v.y;
+  t.y = m.c * v.x + m.d * v.y;
+  return t;
+}
+
+Vec3 transform_vec3(Mat3 m, Vec3 v) {
+  Vec3 t;
+  t.x = m.a * v.x + m.b * v.y + m.c * v.z;
+  t.y = m.d * v.x + m.e * v.y + m.f * v.z;
+  t.z = m.g * v.x + m.h * v.y + m.i * v.z;
+  return t;
+}
+double get_determinant(Mat2 m) { return m.a * m.d - m.b * m.c; }
+
+Mat2 rotation_matrix(double theta) {
+  /*
+   * 2D rotation (XY plane)
+   *
+   * | cos(t)  -sin(t) |
+   * | sin(t)   cos(t) |
+   *
+   */
+  return (Mat2){cos(theta), -sin(theta), sin(theta), cos(theta)};
+}
+/*
+ * 3D rotation (around Y axis, right-handed)
+ *
+ * |  cos(t)   0   sin(t) |
+ * |    0      1     0    |
+ * | -sin(t)   0   cos(t) |
+ *
+ * t = angle in radians
+ */
+Mat3 rotation_matrix_y(double theta) {
+
+  return (Mat3){
+      cos(theta), 0, sin(theta), 0, 1, 0, -sin(theta), 0, cos(theta),
+  };
+}
+
+/*
+ * 3D rotation (around X axis, right-handed)
+ *
+ * |   1       0       0    |
+ * |   0    cos(t)  -sin(t) |
+ * |   0    sin(t)  cos(t)  |
+ *
+ * t = angle in radians
+ */
+Mat3 rotation_matrix_x(double theta) {
+  return (Mat3){1, 0, 0, 0, cos(theta), -sin(theta), 0, sin(theta), cos(theta)};
+}
+// ---- DRAWING
+
+double x_to_screen(double x) { return x * COLWIDTH; }
+double y_to_screen(double y) { return -y * ROWHEIGHT; }
+Vec2 v_to_screen(Vec2 v) {
+  return (Vec2){originX + x_to_screen(v.x), originY + y_to_screen(v.y)};
+}
+
+void draw_origin() { DrawCircle(originX, originY, 4, RED); }
+
+void draw_line(Vec2 start, Vec2 end, Color c) {
+  Vec2 vstart = v_to_screen(start);
+  Vec2 vend = v_to_screen(end);
+  DrawLine(vstart.x, vstart.y, vend.x, vend.y, c);
+  DrawCircle(vend.x, vend.y, 4, c);
+}
+
+void draw_vector(Vec2 origin, Vec2 displacement, Color c) {
+  Vec2 end = vector_add(origin, displacement);
+  draw_line(origin, end, c);
+}
+
+void fill(const Vec2 points[], int pointCount, Color color, WindingDir dir) {
+  if (pointCount < 3) // polygons must have at least 3 vertexes
+    return;
+
+  Vector2 tpoints[pointCount]; // translated points
+  int j;
+  for (int i = 0; i < pointCount; i++) {
+    j = dir == FORWARD ? i : pointCount - 1 - i;
+    tpoints[j] = (Vector2){originX + x_to_screen(points[i].x),
+                           originY + y_to_screen(points[i].y)};
+  }
+  DrawTriangleFan(tpoints, pointCount, color);
+}
+
+void draw_canvas() {
+  // assume even number of rows and cols - basic grid for now
+
+  int numcols = GRIDWIDTH / COLWIDTH;
+  for (int i = 0; i <= numcols; i++) {
+    int x = i * COLWIDTH;  // 0, 50, 100, 150
+    int y = i * ROWHEIGHT; // 0, 50, 100, 150
+    Color col_color = x == originX ? WHITE : BLUE;
+    Color row_color = y == originY ? WHITE : BLUE;
+    DrawLine(x, 0, x, GRIDHEIGHT, col_color); // cols
+    DrawLine(0, y, GRIDWIDTH, y, row_color);  // rows
+  }
+
+  draw_origin();
+}
+
+// ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+// ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣤⣴⣾⣿⣿⣷⣦⣤⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+// ⠀⠀⠀⠀⠀⢀⣠⣴⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣷⣦⣄⡀⠀⠀⠀⠀⠀
+// ⠀⠀⠀⠰⢾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡷⠆⠀⠀⠀
+// ⠀⠀⢸⣷⣦⣈⠙⠛⠿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠿⠛⠋⣁⣴⣾⡇⠀⠀
+// ⠀⠀⢸⣿⣿⣿⣿⣷⣦⣄⣉⠛⠻⢿⣿⣿⡿⠟⠛⣉⣠⣴⣾⣿⣿⣿⣿⡇⠀⠀
+// ⠀⠀⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣶⣤⡌⢡⣤⣶⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇⠀⠀
+// ⠀⠀⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇⠀⠀
+// ⠀⠀⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇
+// ⠀⠀⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇⠀⠀
+// ⠀⠀⠘⠿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡇⢸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠿⠃⠀⠀
+// ⠀⠀⠀⠀⠀⠉⠛⠿⣿⣿⣿⣿⣿⣿⡇⢸⣿⣿⣿⣿⣿⣿⠿⠛⠉⠀⠀⠀⠀⠀
+// ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠙⠛⠿⣿⡇⢸⣿⠿⠛⠋⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀
+// ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠁⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+
+// instrumentation
+
+void mat3_print(Mat3 m) {
+  printf("%8.3f %8.3f %8.3f\n", m.a, m.b, m.c);
+  printf("%8.3f %8.3f %8.3f\n", m.d, m.e, m.f);
+  printf("%8.3f %8.3f %8.3f\n", m.g, m.h, m.i);
+}
+// ----- Core Routine
+void do_work() {
+  float dt = GetFrameTime();
+  static double theta_x = 0;
+  static double theta_y = 0;
+  double angular_velocity_x = PI / 4;
+  double angular_velocity_y = PI / 2;
+  theta_x += angular_velocity_x * dt;
+  theta_y += angular_velocity_y * dt;
+  Mat3 rx = rotation_matrix_x(0);
+  Mat3 ry = rotation_matrix_y(0);
+  Mat3 rr = mat3_multiply(ry, rx);
+  // double det = get_determinant(r);
+
+  static const Vec3 cube[] = {
+      {1, 1, 1},  {1, -1, 1},  {-1, -1, 1},  {-1, 1, 1},
+      {1, 1, -1}, {1, -1, -1}, {-1, -1, -1}, {-1, 1, -1},
+  };
+
+  static const Edge cube_edges[] = {
+      {0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6},
+      {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7},
+  };
+
+  size_t vertex_count = sizeof(cube) / sizeof(cube[0]);
+  size_t edge_count = sizeof(cube_edges) / sizeof(cube_edges[0]);
+  Vec3 cube_transformed[vertex_count];
+
+  // transform cube
+  for (size_t i = 0; i < vertex_count; i++) {
+    cube_transformed[i] = transform_vec3(rr, cube[i]);
+  }
+
+  for (size_t i = 0; i < edge_count; i++) {
+    size_t j = cube_edges[i].a;
+    size_t k = cube_edges[i].b;
+    Vec2 start = project_orthographic(cube_transformed[j]);
+    Vec2 end = project_orthographic(cube_transformed[k]);
+    draw_line(start, end, GREEN);
+  }
+}
+
+int main(void) {
+  // Mat3 m = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+
+  // Mat3 identity = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+
+  // Mat3 r1 = mat3_multiply(m, identity);
+  // Mat3 r2 = mat3_multiply(identity, m);
+
+  // mat3_print(r1);
+  // mat3_print(r2);
+
+  Mat3 m = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+
+  Mat3 n = {9, 8, 7, 6, 5, 4, 3, 2, 1};
+
+  Mat3 r = mat3_multiply(m, n);
+  mat3_print(r);
+
+  return 0;
+
+  InitWindow(GRIDWIDTH, GRIDHEIGHT, "Linear Transformations");
+  SetTargetFPS(60);
+
+  while (!WindowShouldClose()) {
+
+    BeginDrawing();
+
+    ClearBackground(BLACK);
+
+    draw_canvas();
+
+    // do_work();
+    EndDrawing();
+  }
+
+  CloseWindow();
+  return 0;
+}
