@@ -37,6 +37,10 @@ typedef struct {
   int a, b;
 } Edge;
 
+typedef struct {
+  int a, b, c;
+} Triangle;
+
 typedef enum {
   FORWARD = 1,
   REVERSE = -1,
@@ -84,6 +88,9 @@ Mat3 mat3_multiply(Mat3 m, Mat3 n) {
   return r;
 }
 Vec2 project_orthographic(Vec3 v) { return (Vec2){v.x, v.y}; }
+Vec2 project_perspective(Vec3 v, double focal_length) {
+  return (Vec2){focal_length * v.x / v.z, focal_length * v.y / v.z};
+}
 
 //  [ a  b ] [ x ]
 //  [ c  d ] [ y ]
@@ -215,17 +222,24 @@ void mat3_print(Mat3 m) {
   printf("%8.3f %8.3f %8.3f\n", m.d, m.e, m.f);
   printf("%8.3f %8.3f %8.3f\n", m.g, m.h, m.i);
 }
+
 // ----- Core Routine
+//
+// pipeline: orig verticies -> rotate -> translate (away from vwr) ->
+//           perspective projection -> draw
+//
 void do_work() {
   float dt = GetFrameTime();
-  static double theta_x = 0;
-  static double theta_y = 0;
+  static double theta_x = 0.0;
+  static double theta_y = 0.0;
+  static double focal_length = 5.0;
+  double zoom_speed = 2.0;
   double angular_velocity_x = PI / 4;
   double angular_velocity_y = PI / 2;
   theta_x += angular_velocity_x * dt;
   theta_y += angular_velocity_y * dt;
-  Mat3 rx = rotation_matrix_x(0);
-  Mat3 ry = rotation_matrix_y(0);
+  Mat3 rx = rotation_matrix_x(theta_x);
+  Mat3 ry = rotation_matrix_y(theta_y);
   Mat3 rr = mat3_multiply(ry, rx);
   // double det = get_determinant(r);
 
@@ -239,6 +253,12 @@ void do_work() {
       {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7},
   };
 
+  static const Triangle cube_triangles[] = {
+      {0, 1, 3}, {1, 2, 3}, {4, 5, 7}, {7, 5, 6}, {3, 7, 6}, {3, 2, 6},
+      {0, 1, 5}, {0, 5, 4}, {0, 7, 3}, {0, 4, 7}, {6, 1, 2}, {6, 5, 1},
+
+  };
+
   size_t vertex_count = sizeof(cube) / sizeof(cube[0]);
   size_t edge_count = sizeof(cube_edges) / sizeof(cube_edges[0]);
   Vec3 cube_transformed[vertex_count];
@@ -246,18 +266,36 @@ void do_work() {
   // transform cube
   for (size_t i = 0; i < vertex_count; i++) {
     cube_transformed[i] = transform_vec3(rr, cube[i]);
+    cube_transformed[i].z += 5;
   }
 
+  if (IsKeyDown('Q') && focal_length < 20.0) {
+    focal_length += zoom_speed * dt;
+  }
+  if (IsKeyDown('E') && focal_length > 0) {
+
+    focal_length -= zoom_speed * dt;
+  }
   for (size_t i = 0; i < edge_count; i++) {
-    size_t j = cube_edges[i].a;
-    size_t k = cube_edges[i].b;
-    Vec2 start = project_orthographic(cube_transformed[j]);
-    Vec2 end = project_orthographic(cube_transformed[k]);
-    draw_line(start, end, GREEN);
+    // size_t j = cube_edges[i].a;
+    // size_t k = cube_edges[i].b;
+    // Vec2 start = project_orthographic(cube_transformed[j]);
+    // Vec2 end = project_orthographic(cube_transformed[k]);
+
+    size_t j = cube_triangles[i].a;
+    size_t k = cube_triangles[i].b;
+    size_t l = cube_triangles[i].c;
+
+    Vec2 a = project_perspective(cube_transformed[j], focal_length);
+    Vec2 b = project_perspective(cube_transformed[k], focal_length);
+    Vec2 c = project_perspective(cube_transformed[l], focal_length);
+
+    draw_line(a, b, GREEN);
+    draw_line(a, c, GREEN);
+    draw_line(b, c, GREEN);
   }
 }
-
-int main(void) {
+void matrix_mult_tests() {
   // Mat3 m = {1, 2, 3, 4, 5, 6, 7, 8, 9};
 
   // Mat3 identity = {1, 0, 0, 0, 1, 0, 0, 0, 1};
@@ -269,13 +307,12 @@ int main(void) {
   // mat3_print(r2);
 
   Mat3 m = {1, 2, 3, 4, 5, 6, 7, 8, 9};
-
   Mat3 n = {9, 8, 7, 6, 5, 4, 3, 2, 1};
-
   Mat3 r = mat3_multiply(m, n);
   mat3_print(r);
+}
 
-  return 0;
+int main(void) {
 
   InitWindow(GRIDWIDTH, GRIDHEIGHT, "Linear Transformations");
   SetTargetFPS(60);
@@ -288,7 +325,8 @@ int main(void) {
 
     draw_canvas();
 
-    // do_work();
+    do_work();
+
     EndDrawing();
   }
 
