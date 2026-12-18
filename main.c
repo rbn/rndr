@@ -50,8 +50,16 @@ typedef enum {
 
 Vec2 vector_add(Vec2 a, Vec2 b) { return (Vec2){a.x + b.x, a.y + b.y}; }
 
+Vec3 vector_subtract(Vec3 a, Vec3 b) {
+  return (Vec3){b.x - a.x, b.y - a.y, b.z - a.z};
+}
 Vec2 vector_displace(Vec2 point, Vec2 displacement) {
   return vector_add(point, displacement);
+}
+
+Vec3 vector_cross(Vec3 a, Vec3 b) {
+  return (Vec3){a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z,
+                a.x * b.y - a.y * b.x};
 }
 
 //  a b     a b
@@ -269,6 +277,7 @@ void do_work() {
     cube_transformed[i].z += 5;
   }
 
+  // TODO - other key downs
   if (IsKeyDown('Q') && focal_length < 20.0) {
     focal_length += zoom_speed * dt;
   }
@@ -312,7 +321,25 @@ void matrix_mult_tests() {
   mat3_print(r);
 }
 
+void test_cross_product() {
+  Vec3 a = {1, 0, 0};
+  Vec3 b = {0, 1, 0};
+  Vec3 n = vector_cross(a, b);
+  printf("exp 0 0 1 : %f %f %f\n", n.x, n.y, n.z);
+
+  a = (Vec3){0, 1, 0};
+  b = (Vec3){1, 0, 0};
+  n = vector_cross(a, b);
+  printf("exp 0 0 -1 : %f %f %f\n", n.x, n.y, n.z);
+
+  a = (Vec3){1, 0, 0};
+  b = (Vec3){1, 0, 0};
+  n = vector_cross(a, b);
+  printf("exp 0 0 0 : %f %f %f\n", n.x, n.y, n.z);
+}
 int main(void) {
+  test_cross_product();
+  return 0;
 
   InitWindow(GRIDWIDTH, GRIDHEIGHT, "Linear Transformations");
   SetTargetFPS(60);
