@@ -334,7 +334,7 @@ void do_work() {
     Vec2 qp = project_perspective(q, focal_length);
 
     // -- coloring lines
-    double dot = vec draw_line(ap, bp, GREEN);
+    // double dot = draw_line(ap, bp, GREEN);
     draw_line(ap, cp, GREEN);
     draw_line(bp, cp, GREEN);
     draw_line(pp, qp, RED);
