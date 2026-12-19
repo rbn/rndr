@@ -46,20 +46,45 @@ typedef enum {
   REVERSE = -1,
 } WindingDir;
 
-// ---- VECTORS
+/*
+ * Geometric operations
+ *
+ * Point  + Vector = Point
+ * Point  - Point  = Vector (displacement)
+ * Vector + Vector = Vector
+ * Vector - Vector = Vector
+ */
 
-Vec2 vector_add(Vec2 a, Vec2 b) { return (Vec2){a.x + b.x, a.y + b.y}; }
+Vec2 vec2_add(Vec2 a, Vec2 b) { return (Vec2){a.x + b.x, a.y + b.y}; }
+Vec3 vec3_add(Vec3 a, Vec3 b) {
+  return (Vec3){a.x + b.x, a.y + b.y, a.z + b.z};
+}
 
-Vec3 vector_subtract(Vec3 a, Vec3 b) {
+Vec3 vec3_subtract(Vec3 a, Vec3 b) {
   return (Vec3){b.x - a.x, b.y - a.y, b.z - a.z};
 }
-Vec2 vector_displace(Vec2 point, Vec2 displacement) {
-  return vector_add(point, displacement);
-}
 
-Vec3 vector_cross(Vec3 a, Vec3 b) {
+Vec3 vec3_cross(Vec3 a, Vec3 b) {
   return (Vec3){a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z,
                 a.x * b.y - a.y * b.x};
+}
+
+double vec3_dot(Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+
+Vec3 vec3_scale(Vec3 v, double scalar) {
+  return (Vec3){v.x * scalar, v.y * scalar, v.z * scalar};
+}
+
+double vec3_magnitude(Vec3 v) {
+  return sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+}
+
+Vec3 vec3_normalize(Vec3 v) {
+  double magnitude = vec3_magnitude(v);
+  if (magnitude == 0)
+    return v;
+
+  return vec3_scale(v, 1.0 / magnitude);
 }
 
 //  a b     a b
@@ -174,7 +199,7 @@ void draw_line(Vec2 start, Vec2 end, Color c) {
 }
 
 void draw_vector(Vec2 origin, Vec2 displacement, Color c) {
-  Vec2 end = vector_add(origin, displacement);
+  Vec2 end = vec2_add(origin, displacement);
   draw_line(origin, end, c);
 }
 
@@ -241,6 +266,7 @@ void do_work() {
   static double theta_x = 0.0;
   static double theta_y = 0.0;
   static double focal_length = 5.0;
+  static double distance = 5.0;
   double zoom_speed = 2.0;
   double angular_velocity_x = PI / 4;
   double angular_velocity_y = PI / 2;
@@ -256,11 +282,6 @@ void do_work() {
       {1, 1, -1}, {1, -1, -1}, {-1, -1, -1}, {-1, 1, -1},
   };
 
-  static const Edge cube_edges[] = {
-      {0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6},
-      {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7},
-  };
-
   static const Triangle cube_triangles[] = {
       {0, 1, 3}, {1, 2, 3}, {4, 5, 7}, {7, 5, 6}, {3, 7, 6}, {3, 2, 6},
       {0, 1, 5}, {0, 5, 4}, {0, 7, 3}, {0, 4, 7}, {6, 1, 2}, {6, 5, 1},
@@ -268,40 +289,55 @@ void do_work() {
   };
 
   size_t vertex_count = sizeof(cube) / sizeof(cube[0]);
-  size_t edge_count = sizeof(cube_edges) / sizeof(cube_edges[0]);
+  size_t triangle_count = sizeof(cube_triangles) / sizeof(cube_triangles[0]);
   Vec3 cube_transformed[vertex_count];
-
-  // transform cube
-  for (size_t i = 0; i < vertex_count; i++) {
-    cube_transformed[i] = transform_vec3(rr, cube[i]);
-    cube_transformed[i].z += 5;
-  }
 
   // TODO - other key downs
   if (IsKeyDown('Q') && focal_length < 20.0) {
     focal_length += zoom_speed * dt;
   }
   if (IsKeyDown('E') && focal_length > 0) {
-
     focal_length -= zoom_speed * dt;
   }
-  for (size_t i = 0; i < edge_count; i++) {
-    // size_t j = cube_edges[i].a;
-    // size_t k = cube_edges[i].b;
-    // Vec2 start = project_orthographic(cube_transformed[j]);
-    // Vec2 end = project_orthographic(cube_transformed[k]);
+  if (IsKeyDown('W') && distance > 0) {
+    distance -= zoom_speed * dt;
+  }
+  if (IsKeyDown('S') && distance < 20) {
+    distance += zoom_speed * dt;
+  }
+  // transform cube
+  for (size_t i = 0; i < vertex_count; i++) {
+    cube_transformed[i] = transform_vec3(rr, cube[i]);
+    cube_transformed[i].z += distance;
+  }
 
+  // edges / triangles
+  for (size_t i = 0; i < triangle_count; i++) {
     size_t j = cube_triangles[i].a;
     size_t k = cube_triangles[i].b;
     size_t l = cube_triangles[i].c;
 
-    Vec2 a = project_perspective(cube_transformed[j], focal_length);
-    Vec2 b = project_perspective(cube_transformed[k], focal_length);
-    Vec2 c = project_perspective(cube_transformed[l], focal_length);
+    Vec3 a = cube_transformed[j];
+    Vec3 b = cube_transformed[k];
+    Vec3 c = cube_transformed[l];
 
-    draw_line(a, b, GREEN);
-    draw_line(a, c, GREEN);
-    draw_line(b, c, GREEN);
+    Vec3 u = vec3_subtract(b, a);
+    Vec3 v = vec3_subtract(c, a);
+    Vec3 p = vec3_scale(vec3_add(vec3_add(a, b), c), 1.0 / 3.0); // centroid
+    Vec3 n = vec3_normalize(vec3_cross(u, v));
+    Vec3 q = vec3_add(p, vec3_scale(n, 0.5));
+
+    Vec2 ap = project_perspective(cube_transformed[j], focal_length);
+    Vec2 bp = project_perspective(cube_transformed[k], focal_length);
+    Vec2 cp = project_perspective(cube_transformed[l], focal_length);
+    Vec2 pp = project_perspective(p, focal_length);
+    Vec2 qp = project_perspective(q, focal_length);
+
+    // -- coloring lines
+    double dot = vec draw_line(ap, bp, GREEN);
+    draw_line(ap, cp, GREEN);
+    draw_line(bp, cp, GREEN);
+    draw_line(pp, qp, RED);
   }
 }
 void matrix_mult_tests() {
@@ -324,23 +360,20 @@ void matrix_mult_tests() {
 void test_cross_product() {
   Vec3 a = {1, 0, 0};
   Vec3 b = {0, 1, 0};
-  Vec3 n = vector_cross(a, b);
+  Vec3 n = vec3_cross(a, b);
   printf("exp 0 0 1 : %f %f %f\n", n.x, n.y, n.z);
 
   a = (Vec3){0, 1, 0};
   b = (Vec3){1, 0, 0};
-  n = vector_cross(a, b);
+  n = vec3_cross(a, b);
   printf("exp 0 0 -1 : %f %f %f\n", n.x, n.y, n.z);
 
   a = (Vec3){1, 0, 0};
   b = (Vec3){1, 0, 0};
-  n = vector_cross(a, b);
+  n = vec3_cross(a, b);
   printf("exp 0 0 0 : %f %f %f\n", n.x, n.y, n.z);
 }
 int main(void) {
-  test_cross_product();
-  return 0;
-
   InitWindow(GRIDWIDTH, GRIDHEIGHT, "Linear Transformations");
   SetTargetFPS(60);
 
