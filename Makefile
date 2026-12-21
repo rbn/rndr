@@ -1,19 +1,40 @@
+SRC = src
+BIN = bin
+OBJ = $(BIN)/obj
+TARGET = $(BIN)/main
+
 CC = gcc
-CFLAGS = -Wall -Wextra -g -I/usr/local/include
+CPPFLAGS = -I$(SRC) -I/usr/local/include -MMD -MP
+CFLAGS = -Wall -Wextra -g
 LDFLAGS = -L/usr/local/lib
+
 ifeq ($(OS),Windows_NT)
     LDLIBS = -lraylib -lopengl32 -lgdi32 -lwinmm
 else
     LDLIBS = -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
 endif
 
-main: main.c
-	$(CC) $(CFLAGS) main.c -o main $(LDFLAGS) $(LDLIBS)
+SRCS = $(SRC)/main.c $(SRC)/mat.c $(SRC)/vec.c $(SRC)/renderer.c
+OBJS = $(patsubst $(SRC)/%.c,$(OBJ)/%.o,$(SRCS))
+DEPS = $(OBJS:.o=.d)
 
-.PHONY: run clean
+.PHONY: all run clean
 
-run: main
-	./main
+all: $(TARGET)
+
+$(TARGET): $(OBJS) | $(BIN)
+	$(CC) $(OBJS) -o $@ $(LDFLAGS) $(LDLIBS)
+
+$(OBJ)/%.o: $(SRC)/%.c | $(OBJ)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+
+$(BIN) $(OBJ):
+	mkdir -p $@
+
+run: $(TARGET)
+	$(TARGET)
 
 clean:
-	rm -f main
+	rm -rf $(OBJ) $(TARGET)
+
+-include $(DEPS)
