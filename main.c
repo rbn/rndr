@@ -61,7 +61,7 @@ Vec3 vec3_add(Vec3 a, Vec3 b) {
 }
 
 Vec3 vec3_subtract(Vec3 a, Vec3 b) {
-  return (Vec3){b.x - a.x, b.y - a.y, b.z - a.z};
+  return (Vec3){a.x - b.x, a.y - b.y, a.z - b.z};
 }
 
 Vec3 vec3_cross(Vec3 a, Vec3 b) {
@@ -185,15 +185,15 @@ Mat3 rotation_matrix_x(double theta) {
 
 double x_to_screen(double x) { return x * COLWIDTH; }
 double y_to_screen(double y) { return -y * ROWHEIGHT; }
-Vec2 v_to_screen(Vec2 v) {
-  return (Vec2){originX + x_to_screen(v.x), originY + y_to_screen(v.y)};
+Vector2 v_to_screen(Vec2 v) {
+  return (Vector2){originX + x_to_screen(v.x), originY + y_to_screen(v.y)};
 }
 
 void draw_origin() { DrawCircle(originX, originY, 4, RED); }
 
 void draw_line(Vec2 start, Vec2 end, Color c) {
-  Vec2 vstart = v_to_screen(start);
-  Vec2 vend = v_to_screen(end);
+  Vector2 vstart = v_to_screen(start);
+  Vector2 vend = v_to_screen(end);
   DrawLine(vstart.x, vstart.y, vend.x, vend.y, c);
   DrawCircle(vend.x, vend.y, 4, c);
 }
@@ -268,13 +268,15 @@ void do_work() {
   static double focal_length = 5.0;
   static double distance = 5.0;
   double zoom_speed = 2.0;
-  double angular_velocity_x = PI / 4;
-  double angular_velocity_y = PI / 2;
+  double angular_velocity_x = PI / 16;
+  double angular_velocity_y = PI / 10;
   theta_x += angular_velocity_x * dt;
   theta_y += angular_velocity_y * dt;
   Mat3 rx = rotation_matrix_x(theta_x);
   Mat3 ry = rotation_matrix_y(theta_y);
   Mat3 rr = mat3_multiply(ry, rx);
+  Vec3 camera_location = (Vec3){0, 0, 0};
+  bool show_diagnostics = false;
   // double det = get_determinant(r);
 
   static const Vec3 cube[] = {
@@ -283,7 +285,7 @@ void do_work() {
   };
 
   static const Triangle cube_triangles[] = {
-      {0, 1, 3}, {1, 2, 3}, {4, 5, 7}, {7, 5, 6}, {3, 7, 6}, {3, 2, 6},
+      {3, 1, 0}, {3, 2, 1}, {4, 5, 7}, {7, 5, 6}, {3, 7, 6}, {6, 2, 3},
       {0, 1, 5}, {0, 5, 4}, {0, 7, 3}, {0, 4, 7}, {6, 1, 2}, {6, 5, 1},
 
   };
@@ -333,11 +335,43 @@ void do_work() {
     Vec2 pp = project_perspective(p, focal_length);
     Vec2 qp = project_perspective(q, focal_length);
 
-    // -- coloring lines
-    // double dot = draw_line(ap, bp, GREEN);
-    draw_line(ap, cp, GREEN);
-    draw_line(bp, cp, GREEN);
-    draw_line(pp, qp, RED);
+    // checking centroid direction
+    Vec3 cube_center = (Vec3){0, 0, distance};
+    Vec3 centroid_to_cube_ctr_disp = vec3_subtract(p, cube_center);
+    double dot_prod = vec3_dot(n, centroid_to_cube_ctr_disp);
+    Color normal_color;
+
+    if (dot_prod > 0)
+      normal_color = GREEN;
+    if (dot_prod == 0)
+      normal_color = YELLOW;
+    if (dot_prod < 0)
+      normal_color = RED;
+
+    if (show_diagnostics) {
+      // -- wireframe lines
+      draw_line(ap, cp, GREEN);
+      draw_line(bp, cp, GREEN);
+      draw_line(ap, bp, GREEN);
+      draw_line(pp, qp, normal_color);
+
+      // draw triangle number
+      const char *tri_label = TextFormat("%i", i);
+      Vector2 centroid_coords = v_to_screen(pp);
+      DrawText(tri_label, centroid_coords.x, centroid_coords.y, 14, YELLOW);
+    }
+
+    // backculling (don't draw triangles camera can't see)
+    Vec3 centroid_to_cam_disp = vec3_subtract(camera_location, p);
+    double dot_prod_backcull = vec3_dot(centroid_to_cam_disp, n);
+    printf("Triangle %zu: %f\n", i, dot_prod_backcull);
+
+    if (dot_prod_backcull > 0) {
+
+      // draw triangles
+      DrawTriangle(v_to_screen(ap), v_to_screen(cp), v_to_screen(bp),
+                   i % 2 == 0 ? ORANGE : PURPLE);
+    }
   }
 }
 void matrix_mult_tests() {
@@ -373,6 +407,7 @@ void test_cross_product() {
   n = vec3_cross(a, b);
   printf("exp 0 0 0 : %f %f %f\n", n.x, n.y, n.z);
 }
+
 int main(void) {
   InitWindow(GRIDWIDTH, GRIDHEIGHT, "Linear Transformations");
   SetTargetFPS(60);
