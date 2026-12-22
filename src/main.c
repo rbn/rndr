@@ -106,6 +106,11 @@ void do_work() {
   };
   mesh.triangles = triangles;
   mesh.triangle_count = sizeof(triangles) / sizeof(triangles[0]);
+#ifdef __EMSCRIPTEN__
+  EM_ASM(
+      { window.rndrStats($0, $1, $2, $3, $4); }, dt, distance, focal_length,
+      mesh.vertex_count, mesh.triangle_count);
+#endif
 
   // transform cube
   for (size_t i = 0; i < mesh.vertex_count; i++) {

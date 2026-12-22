@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>rndr • Software renderer</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #141619;
+        color: #dce1e6;
+        font:
+          14px/1.55 ui-monospace,
+          Consolas,
+          monospace;
+      }
+      main {
+        width: min(94%, calc(100svh + 164px), 1280px);
+        margin: auto;
+      }
+      header,
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      header {
+        padding: 18px 0;
+        color: #aab4bf;
+      }
+      strong {
+        font-size: 23px;
+        color: white;
+        letter-spacing: -1px;
+      }
+      a {
+        color: #bbc7d2;
+        text-underline-offset: 4px;
+      }
+      a:hover,
+      output {
+        color: #ff8856;
+      }
+      section {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 244px;
+        gap: 24px;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1;
+        background: black;
+        outline: 1px solid #393e44;
+      }
+      h2 {
+        margin: 0 0 12px;
+        font-size: 12px;
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+        color: #aab4bf;
+        border-top: 1px solid #393e44;
+        padding-top: 12px;
+      }
+      .row {
+        margin: 7px 0;
+      }
+      .group {
+        margin-bottom: 24px;
+      }
+      kbd {
+        font: inherit;
+        border: 1px solid #505861;
+        padding: 1px 6px;
+        border-radius: 3px;
+      }
+      p {
+        color: #aab4bf;
+        font-size: 12px;
+      }
+      @media (max-width: 760px), (max-height: 560px) {
+        main {
+          width: 92%;
+        }
+        section {
+          grid-template-columns: 1fr;
+        }
+        aside {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+          gap: 12px;
+        }
+        header {
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <strong>rndr</strong><span>C / WebAssembly</span
+        ><a
+          href="https://github.com/rbn/rndr/tree/v0.1.5"
+          target="_blank"
+          rel="noopener"
+          >Source ↗</a
+        >
+      </header>
+      <section>
+        <div>
+          <canvas
+            id="canvas"
+            width="1000"
+            height="1000"
+            tabindex="0"
+            aria-label="Rotating cube with diffuse and ambient lighting"
+          ></canvas>
+        </div>
+        <aside>
+          <div class="group">
+            <h2>Rendering</h2>
+            <div class="row">FPS <output id="fps">—</output></div>
+            <div class="row">Frame time <output id="time">—</output></div>
+            <div class="row">Resolution <output id="size">—</output></div>
+            <p id="status" role="status">Loading renderer…</p>
+          </div>
+          <div class="group">
+            <h2>Scene</h2>
+            <div class="row">Vertices <output id="vertices">—</output></div>
+            <div class="row">Triangles <output id="triangles">—</output></div>
+            <div class="row">Distance <output id="distance">—</output></div>
+            <div class="row">Focal length <output id="focal">—</output></div>
+          </div>
+          <div class="group">
+            <h2>Controls</h2>
+            <div class="row">
+              <span><kbd>W</kbd> <kbd>S</kbd></span> Nearer / farther
+            </div>
+            <div class="row">
+              <span><kbd>Q</kbd> <kbd>E</kbd></span> Zoom in / out
+            </div>
+            <p>Click the canvas, then hold a key to adjust the view.</p>
+          </div>
+        </aside>
+      </section>
+    </main>
+    <script>
+      const field = (id) => document.getElementById(id);
+      var Module = {
+        canvas: field("canvas"),
+        onAbort: () => {
+          field("status").textContent = "Renderer stopped. Check the console.";
+        },
+      };
+      let elapsed = 0,
+        frames = 0;
+      window.rndrStats = function (dt, distance, focal, vertices, triangles) {
+        if (!(dt > 0)) return;
+        elapsed += dt;
+        frames++;
+        if (elapsed < 0.25) return;
+        field("fps").textContent = (frames / elapsed).toFixed(1);
+        field("time").textContent =
+          ((1000 * elapsed) / frames).toFixed(2) + " ms";
+        field("size").textContent =
+          Module.canvas.width + " × " + Module.canvas.height;
+        field("distance").textContent = distance.toFixed(2);
+        field("focal").textContent = focal.toFixed(2);
+        field("vertices").textContent = vertices;
+        field("triangles").textContent = triangles;
+        field("status").textContent = "";
+        elapsed = frames = 0;
+      };
+    </script>
+    {{{ SCRIPT }}}
+  </body>
+</html>
