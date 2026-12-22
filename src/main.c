@@ -210,22 +210,25 @@ void test_cross_product() {
   n = vec3_cross(a, b);
   printf("exp 0 0 0 : %f %f %f\n", n.x, n.y, n.z);
 }
+void render_frame(void) {
+
+  BeginDrawing();
+
+  ClearBackground(BLACK);
+
+  draw_canvas();
+
+  do_work();
+
+  EndDrawing();
+}
 
 int main(void) {
   InitWindow(vp.width, vp.height, "Linear Transformations");
   SetTargetFPS(60);
 
   while (!WindowShouldClose()) {
-
-    BeginDrawing();
-
-    ClearBackground(BLACK);
-
-    draw_canvas();
-
-    do_work();
-
-    EndDrawing();
+    render_frame();
   }
 
   CloseWindow();
